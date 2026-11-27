@@ -1,0 +1,59 @@
+node_access_rebuild_guard.settings:
+  type: config_object
+  label: 'Node Access Rebuild Guard settings'
+  constraints:
+    FullyValidatable: ~
+  mapping:
+    scope:
+      type: string
+      label: 'Caches to invalidate when a rebuild ends'
+      constraints:
+        # @see \Drupal\node_access_rebuild_guard\InvalidationScope
+        Choice:
+          choices:
+            - listings
+            - rendered
+            - responses
+    extra_tags:
+      type: sequence
+      label: 'Additional cache tags to invalidate'
+      sequence:
+        type: string
+        label: 'Cache tag'
+        constraints:
+          NotBlank: []
+          Length:
+            max: 255
+          Regex:
+            pattern: '/^\S+$/'
+            message: "%value is not a valid cache tag: cache tags cannot contain spaces."
+    stale_after:
+      type: integer
+      label: 'Seconds without progress after which a rebuild counts as abandoned'
+      constraints:
+        Range:
+          min: 60
+          max: 86400
+    max_request_time:
+      type: integer
+      label: 'Longest time a request can run, in seconds'
+      constraints:
+        Range:
+          min: 0
+          max: 3600
+    auto_repair:
+      type: boolean
+      label: 'Rebuild lost content access records on command-line cron'
+    render_max_age:
+      type: integer
+      label: 'Seconds output may be reused while a rebuild runs; 0 never'
+      constraints:
+        Range:
+          min: 0
+          max: 300
+    invalidate_on_start:
+      type: boolean
+      label: 'Also invalidate the caches when a rebuild starts'
+    reindex_search:
+      type: boolean
+      label: 'Queue content for reindexing in search indexes that check content access'

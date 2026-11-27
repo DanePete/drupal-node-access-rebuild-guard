@@ -1,0 +1,5 @@
+administer node access rebuild guard:
+  title: 'Administer Node Access Rebuild Guard'
+  description: 'Change what is invalidated after a content access rebuild, and release a rebuild that has stopped responding.'
+  # Releasing ends cache protection while grants may still be missing.
+  restrict access: true

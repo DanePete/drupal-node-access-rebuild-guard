@@ -1,0 +1,11 @@
+node_access_rebuild_guard.settings:
+  title: 'Node access rebuild guard'
+  description: 'Choose which caches are invalidated after content access permissions are rebuilt.'
+  route_name: node_access_rebuild_guard.settings
+  parent: system.admin_config_system
+
+node_access_rebuild_guard.log:
+  title: 'Content access rebuilds'
+  description: 'Recent content access rebuilds, how they ended and how many responses they kept out of the caches.'
+  route_name: node_access_rebuild_guard.log
+  parent: system.admin_reports

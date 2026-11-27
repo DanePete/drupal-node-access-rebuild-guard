@@ -1,0 +1,6 @@
+name: 'Node Access Rebuild Guard install test'
+type: module
+description: 'A made-up grant module that rebuilds content access permissions as soon as it is installed.'
+package: Testing
+dependencies:
+  - drupal:node

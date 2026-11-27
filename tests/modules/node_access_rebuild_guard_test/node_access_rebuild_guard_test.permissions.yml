@@ -1,0 +1,3 @@
+view acme private content:
+  title: 'View acme private content'
+  description: 'Test-only: grants the acme_private realm.'

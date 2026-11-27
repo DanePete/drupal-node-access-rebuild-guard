@@ -1,0 +1,39 @@
+{
+    "name": "drupal/node_access_rebuild_guard",
+    "type": "drupal-module",
+    "description": "Keeps listings from being cached empty while content access permissions are rebuilt, and clears the stale caches when the rebuild ends.",
+    "keywords": [
+        "Drupal",
+        "node access",
+        "node grants",
+        "cache",
+        "page cache"
+    ],
+    "homepage": "https://www.drupal.org/project/node_access_rebuild_guard",
+    "license": "GPL-2.0-or-later",
+    "authors": [
+        {
+            "name": "Dane Petersen",
+            "homepage": "https://www.drupal.org/u/deadnorth",
+            "role": "Maintainer"
+        }
+    ],
+    "support": {
+        "issues": "https://www.drupal.org/project/issues/node_access_rebuild_guard",
+        "source": "https://git.drupalcode.org/project/node_access_rebuild_guard"
+    },
+    "require": {
+        "php": ">=8.3",
+        "drupal/core": "^11.4 || ^12"
+    },
+    "require-dev": {
+        "drupal/search_api": "^1.40",
+        "drush/drush": "^13.7 || ^14"
+    },
+    "suggest": {
+        "drush/drush": "Drush 13.7 or later adds the node-access-rebuild-guard:status, :rebuild and :release commands."
+    },
+    "conflict": {
+        "drush/drush": "<13.7"
+    }
+}

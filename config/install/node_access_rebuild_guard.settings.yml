@@ -1,0 +1,8 @@
+scope: responses
+extra_tags: {  }
+stale_after: 600
+max_request_time: 120
+auto_repair: false
+render_max_age: 0
+invalidate_on_start: false
+reindex_search: true

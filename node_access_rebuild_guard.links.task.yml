@@ -1,0 +1,9 @@
+node_access_rebuild_guard.log:
+  title: 'Rebuilds'
+  route_name: node_access_rebuild_guard.log
+  base_route: node_access_rebuild_guard.log
+
+node_access_rebuild_guard.settings:
+  title: 'Settings'
+  route_name: node_access_rebuild_guard.settings
+  base_route: node_access_rebuild_guard.log

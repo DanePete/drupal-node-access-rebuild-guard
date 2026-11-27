@@ -1,0 +1,7 @@
+name: 'Node Access Rebuild Guard test'
+type: module
+description: 'A made-up grant module with fault injection, used by the Node Access Rebuild Guard tests.'
+package: Testing
+dependencies:
+  - drupal:node
+  - drupal:views

@@ -1,0 +1,23 @@
+node_access_rebuild_guard.settings:
+  path: '/admin/config/system/node-access-rebuild-guard'
+  defaults:
+    _form: '\Drupal\node_access_rebuild_guard\Form\SettingsForm'
+    _title: 'Node access rebuild guard'
+  requirements:
+    _permission: 'administer node access rebuild guard'
+
+node_access_rebuild_guard.log:
+  path: '/admin/reports/node-access-rebuilds'
+  defaults:
+    _controller: '\Drupal\node_access_rebuild_guard\Controller\RebuildLogController::overview'
+    _title: 'Content access rebuilds'
+  requirements:
+    _permission: 'access site reports'
+
+node_access_rebuild_guard.release:
+  path: '/admin/reports/node-access-rebuilds/release'
+  defaults:
+    _form: '\Drupal\node_access_rebuild_guard\Form\ReleaseForm'
+    _title: 'Release the content access rebuild'
+  requirements:
+    _permission: 'administer node access rebuild guard'

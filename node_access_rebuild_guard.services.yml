@@ -1,0 +1,27 @@
+services:
+  _defaults:
+    autowire: true
+    autoconfigure: true
+
+  logger.channel.node_access_rebuild_guard:
+    parent: logger.channel_base
+    arguments: ['node_access_rebuild_guard']
+
+  Drupal\node_access_rebuild_guard\RebuildWindowStorage: ~
+  Drupal\node_access_rebuild_guard\RebuildGuard: ~
+  Drupal\node_access_rebuild_guard\ResponseProtector: ~
+  Drupal\node_access_rebuild_guard\GrantsHealth: ~
+  Drupal\node_access_rebuild_guard\GrantsRepair: ~
+  Drupal\node_access_rebuild_guard\CacheTagCollector: ~
+  Drupal\node_access_rebuild_guard\NodeAccessViews:
+    arguments:
+      # Optional: Views is not a dependency.
+      $viewsData: '@?views.views_data'
+
+  # Core gives no signal when a rebuild ends; this decorator supplies one.
+  Drupal\node_access_rebuild_guard\GuardedNodeAccessRebuild:
+    decorates: Drupal\node\NodeAccessRebuild
+
+  Drupal\node_access_rebuild_guard\EventSubscriber\TerminateSubscriber: ~
+  # Does nothing unless Search API is installed.
+  Drupal\node_access_rebuild_guard\EventSubscriber\SearchApiReindexSubscriber: ~

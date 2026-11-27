@@ -1,0 +1,148 @@
+<?php
+
+/**
+ * @file
+ * Install, update and uninstall functions for Node Access Rebuild Guard.
+ *
+ * Core does not support hook_schema() or hook_uninstall() as attribute hooks,
+ * so they stay procedural here.
+ */
+
+declare(strict_types=1);
+
+use Drupal\node_access_rebuild_guard\GrantsRepair;
+use Drupal\node_access_rebuild_guard\RebuildGuard;
+
+/**
+ * Implements hook_schema().
+ *
+ * @phpstan-return array<string, array<string, mixed>>
+ */
+function node_access_rebuild_guard_schema(): array {
+  $schema['node_access_rebuild_guard_window'] = [
+    'description' => 'Node access rebuild windows watched by Node Access Rebuild Guard, newest kept for the report.',
+    'fields' => [
+      'id' => [
+        'type' => 'serial',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+        'description' => 'Primary key.',
+      ],
+      'started' => [
+        'type' => 'int',
+        'size' => 'big',
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'When the window opened, just before grants were deleted (Unix timestamp).',
+      ],
+      'heartbeat' => [
+        'type' => 'int',
+        'size' => 'big',
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'When a rebuild in the window last reported progress (Unix timestamp).',
+      ],
+      'ended' => [
+        'type' => 'int',
+        'size' => 'big',
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'When the window closed, or 0 while it is open (Unix timestamp).',
+      ],
+      'mode' => [
+        'type' => 'varchar_ascii',
+        'length' => 16,
+        'not null' => TRUE,
+        'default' => '',
+        'description' => 'batch, immediate or unwatched.',
+      ],
+      'origin' => [
+        'type' => 'varchar',
+        'length' => 128,
+        'not null' => TRUE,
+        'default' => '',
+        'description' => 'Where the first rebuild was started: cli or route:<name>.',
+      ],
+      'participants' => [
+        'type' => 'int',
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'Rebuilds in the window that have not finished yet.',
+      ],
+      'outcome' => [
+        'type' => 'varchar_ascii',
+        'length' => 16,
+        'not null' => TRUE,
+        'default' => '',
+        'description' => 'The worst outcome of the rebuilds in the window.',
+      ],
+      'protected_responses' => [
+        'type' => 'int',
+        'size' => 'big',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'Responses kept out of the caches during the window.',
+      ],
+      'scope' => [
+        'type' => 'varchar_ascii',
+        'length' => 16,
+        'not null' => TRUE,
+        'default' => '',
+        'description' => 'The invalidation scope used when the window closed.',
+      ],
+      'invalidated_tags' => [
+        'type' => 'int',
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'How many cache tags were invalidated when the window closed.',
+      ],
+      'followup_due' => [
+        'type' => 'int',
+        'size' => 'big',
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'When the second invalidation was due, or 0 if none was needed (Unix timestamp).',
+      ],
+      'followup_done' => [
+        'type' => 'int',
+        'size' => 'big',
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'When the second invalidation ran, or 0 (Unix timestamp).',
+      ],
+      'late_outcome' => [
+        'type' => 'varchar_ascii',
+        'length' => 16,
+        'not null' => TRUE,
+        'default' => '',
+        'description' => 'Outcome of a rebuild that finished after the window had closed.',
+      ],
+      'late_finish' => [
+        'type' => 'int',
+        'size' => 'big',
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'When that late rebuild finished, or 0 (Unix timestamp).',
+      ],
+    ],
+    'primary key' => ['id'],
+    'indexes' => [
+      'ended' => ['ended'],
+    ],
+  ];
+  return $schema;
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function node_access_rebuild_guard_uninstall(bool $is_syncing): void {
+  // The table and the configuration are removed by core.
+  \Drupal::state()->deleteMultiple([
+    RebuildGuard::STATE_WINDOW,
+    RebuildGuard::STATE_FOLLOWUP,
+    RebuildGuard::STATE_LAYOUT,
+    GrantsRepair::STATE,
+  ]);
+}

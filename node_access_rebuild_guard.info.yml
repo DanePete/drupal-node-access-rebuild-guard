@@ -1,0 +1,8 @@
+name: 'Node Access Rebuild Guard'
+type: module
+description: 'Keeps listings from being cached empty while content access permissions are rebuilt, and clears the stale caches when the rebuild ends.'
+package: 'Access control'
+core_version_requirement: ^11.4 || ^12
+configure: node_access_rebuild_guard.settings
+dependencies:
+  - drupal:node

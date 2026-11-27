@@ -1,0 +1,20 @@
+<?php
+
+/**
+ * @file
+ * Install hooks for the Node Access Rebuild Guard install test module.
+ */
+
+declare(strict_types=1);
+
+use Drupal\node\NodeAccessRebuild;
+
+/**
+ * Implements hook_install().
+ *
+ * Plenty of grant modules rebuild straight away on install rather than only
+ * flagging that a rebuild is needed.
+ */
+function node_access_rebuild_guard_install_test_install(bool $is_syncing): void {
+  \Drupal::service(NodeAccessRebuild::class)->rebuild();
+}

@@ -1,0 +1,8 @@
+node_access_rebuild_guard_test.list:
+  path: '/acme-titles'
+  defaults:
+    _controller: '\Drupal\node_access_rebuild_guard_test\Controller\TitleListController::build'
+    _title: 'Acme titles'
+  requirements:
+    # Public on purpose: the listing itself is filtered by node access.
+    _access: 'TRUE'
