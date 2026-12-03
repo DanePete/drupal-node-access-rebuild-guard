@@ -573,14 +573,20 @@ class RebuildGuard {
     }
 
     $due = 0;
-    $max_request_time = (int) $this->configFactory->get('node_access_rebuild_guard.settings')->get('max_request_time');
+    $settings = $this->configFactory->get('node_access_rebuild_guard.settings');
+    $max_request_time = (int) $settings->get('max_request_time');
     if ($invalidate && $max_request_time > 0) {
       // A request that read "no window" just before the grants were deleted,
       // and stored what it rendered after the invalidation above, would leave
       // a stale entry behind. Such a request started before the window
       // opened, so it is over by started + max_request_time. After a late
-      // finish the unprotected stretch ends now instead.
-      $due = $late ? $now + $max_request_time : $window->started + $max_request_time;
+      // finish the unprotected stretch ends now instead, and so it does when
+      // output was reused: then nothing kept the page cache, which ignores
+      // max-age, from storing a page rendered just before the last grants
+      // were written by a request that ends after the invalidation above.
+      // ResponseProtector::renderMaxAge() decides the same way.
+      $reused = $settings->get('scope') === InvalidationScope::Responses->value && (int) $settings->get('render_max_age') > 0;
+      $due = $late || $reused ? $now + $max_request_time : $window->started + $max_request_time;
       if ($due > $now) {
         // The same tags as now: such a request can have checked access to
         // single nodes as well as run listing queries, and a menu link or a

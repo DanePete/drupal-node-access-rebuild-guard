@@ -129,6 +129,22 @@ final class DrushCommandsTest extends BrowserTestBase {
   }
 
   /**
+   * A batch rebuild that joins one still running succeeds as well.
+   */
+  public function testBatchRebuildWhileAnotherIsRunning(): void {
+    $id = \Drupal::service(RebuildGuard::class)->begin(RebuildMode::Batch, 'route:node.configure_rebuild_confirm');
+    \Drupal::service('database')->truncate('node_access')->execute();
+
+    $this->drush('node-access-rebuild-guard:rebuild', [], ['batch' => NULL]);
+    $this->assertStringContainsString('[OK] Content access permissions were rebuilt.', $this->getErrorOutput());
+    $this->assertSame(25, $this->grantRows());
+    $window = \Drupal::service(RebuildWindowStorage::class)->load($id);
+    $this->assertNotNull($window);
+    $this->assertTrue($window->isOpen(), 'The window waits for the other rebuild.');
+    $this->assertSame(1, $window->participants);
+  }
+
+  /**
    * The batch option runs core's batch through Drush's batch runner.
    */
   public function testBatchRebuild(): void {

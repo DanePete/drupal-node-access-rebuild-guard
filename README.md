@@ -347,9 +347,13 @@ cron run after it. The broad tags are included: such a request can also have
 checked access to single nodes, and a menu link or a referenced teaser it left
 out is cached under its menu's or its page's tags, not under a listing tag.
 Rebuilds longer than the longest request time get no second pass, so a large
-site still sees one cold cache. A new window cancels the pending pass, since
-its own close invalidates again; a rebuild with no grant module left, such as
-the one after uninstalling the last, invalidates nothing and leaves it pending.
+site still sees one cold cache, unless *Reuse output for* is above 0: then the
+page cache, which ignores max-age, may store a page rendered just before the
+last grants were written by a request that ends after the close, so the second
+pass runs at *window end + longest request time* whatever the window's
+length. A new window cancels the pending pass, since its own close invalidates
+again; a rebuild with no grant module left, such as the one after uninstalling
+the last, invalidates nothing and leaves it pending.
 
 ### Performance
 
@@ -384,6 +388,12 @@ test run.
   same window. Called twice before the batch runs, it clears the flag while the
   batch is still pending, so a failing batch would look like a success; the
   module sets the flag again.
+- **A node deleted during a batch rebuild.** `batchOperation()` counts the
+  nodes when the batch starts and reports the batch finished only once it has
+  processed that many. With one deleted meanwhile, every later call finds no
+  node left and reports the same fraction again: the batch never ends, and
+  each call would keep the window alive. The module ends the batch when an
+  operation finds no node after the last one processed.
 - **The root cause.** `NodeAccessRebuild::rebuild()` and `::batchFinished()`
   invalidate no cache tag, so output rendered during a rebuild survives it.
   That is the problem this module exists for, met through every trigger

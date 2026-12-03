@@ -268,6 +268,34 @@ final class RebuildGuardTest extends GuardKernelTestBase {
   }
 
   /**
+   * With output reuse, a long window gets a second invalidation after all.
+   *
+   * Reused output is not kept out of the page cache, which ignores max-age.
+   * A request that ran its listing query just before the last grants were
+   * written, and stored its page after the invalidation at the close, would
+   * keep the incomplete listing. Such a request is over by the close plus
+   * the longest request time, however long the window was.
+   */
+  public function testSecondInvalidationAfterLongWindowWithReuse(): void {
+    $this->config('node_access_rebuild_guard.settings')->set('render_max_age', 60)->save();
+    $guard = $this->guard();
+    $id = $guard->begin(RebuildMode::Batch, 'cli');
+    for ($i = 0; $i < 3; $i++) {
+      MutableTime::advance(60);
+      $guard->heartbeat([$id]);
+    }
+    $guard->finish($id, Outcome::Completed);
+    $this->assertSame(self::START + 180 + 120, $guard->followupDue());
+
+    // The page that request stores after the close.
+    $this->plantCacheItem('page', ['node_list', 'rendered', 'http_response']);
+    MutableTime::advance(121);
+    $guard->maintain();
+    $this->assertFalse($this->cacheItemIsValid('page'));
+    $this->assertNull($guard->followupDue());
+  }
+
+  /**
    * A zero request time turns the second invalidation off.
    */
   public function testSecondInvalidationCanBeTurnedOff(): void {

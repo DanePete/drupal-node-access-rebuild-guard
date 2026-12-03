@@ -168,7 +168,17 @@ class GuardedNodeAccessRebuild extends NodeAccessRebuild {
   public function batchOperation(array &$context, mixed ...$args): void {
     $ids = $context['results'][self::RESULTS_KEY] ?? [];
     $this->safely(fn () => $this->guard->heartbeat(is_array($ids) ? array_values(array_map('intval', $ids)) : []));
+    $before = $context['sandbox']['current_node'] ?? NULL;
     $this->inner->batchOperation($context, ...$args);
+    // Core counts the nodes when the batch starts and reports it finished
+    // only once it has processed that many. A node deleted meanwhile makes
+    // every later call find no node left and report the same fraction again,
+    // so the batch would never end and its heartbeat would keep the window
+    // open for as long as anything calls it. No node after the last one
+    // processed means every node has its grants.
+    if ($before !== NULL && ($context['sandbox']['current_node'] ?? NULL) === $before && ($context['finished'] ?? 1) < 1) {
+      $context['finished'] = 1;
+    }
   }
 
   /**

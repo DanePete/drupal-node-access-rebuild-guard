@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\node_access_rebuild_guard\Drush\Commands;
 
 use Drupal\Component\Datetime\TimeInterface;
+use Drupal\Core\State\StateInterface;
 use Drupal\node\NodeAccessRebuild;
 use Drupal\node_access_rebuild_guard\GrantsHealth;
 use Drupal\node_access_rebuild_guard\RebuildGuard;
@@ -39,6 +40,7 @@ final class RebuildCommand extends Command {
     protected readonly RebuildGuard $guard,
     protected readonly GrantsHealth $health,
     protected readonly TimeInterface $time,
+    protected readonly StateInterface $state,
   ) {
     parent::__construct();
   }
@@ -78,9 +80,15 @@ final class RebuildCommand extends Command {
 
     $window = $this->guard->lastClosedWindow();
     if ($window === NULL || $window->id <= $before) {
-      if (!$input->getOption('batch') && $this->guard->openWindow() !== NULL) {
-        // An immediate rebuild that returns has written every grant; it only
-        // joined a window that a rebuild started earlier still holds open.
+      // An immediate rebuild that returns has written every grant, and a batch
+      // has when core's finished callback cleared the flag its start set; it
+      // only joined a window that a rebuild started earlier still holds open.
+      if ($input->getOption('batch')) {
+        // The batch ran in other processes; read the flag as they left it.
+        $this->state->resetCache();
+      }
+      $rebuilt = !$input->getOption('batch') || !$this->nodeAccessRebuild->needsRebuild();
+      if ($rebuilt && $this->guard->openWindow() !== NULL) {
         $io->success('Content access permissions were rebuilt. Another content access rebuild is still running, so responses stay out of the caches until it ends and the caches are invalidated then.');
         return self::SUCCESS;
       }

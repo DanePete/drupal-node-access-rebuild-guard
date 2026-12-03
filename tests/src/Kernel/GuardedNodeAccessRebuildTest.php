@@ -153,6 +153,50 @@ final class GuardedNodeAccessRebuildTest extends GuardKernelTestBase {
   }
 
   /**
+   * A node deleted during a batch rebuild does not keep the batch running.
+   *
+   * Core counts the nodes once, when the batch starts, and reports the batch
+   * finished only when it has processed that many. With one of them deleted
+   * meanwhile, every later operation finds no node left and reports the same
+   * fraction again, so the batch would run, and keep the window alive, for as
+   * long as anything calls it.
+   */
+  public function testBatchEndsWhenNodeIsDeletedMidway(): void {
+    $nodes = $this->createAcmeNodes(45);
+    $rebuild = $this->decorator();
+    $rebuild->rebuild(TRUE);
+    $id = (int) $this->guard()->activeWindow()?->id;
+
+    $context = [
+      'sandbox' => [],
+      'results' => [GuardedNodeAccessRebuild::RESULTS_KEY => [$id]],
+      'finished' => 1,
+      'message' => '',
+    ];
+    $calls = 0;
+    do {
+      if ($calls === 1) {
+        // An editor deletes a node the batch has not reached yet.
+        $nodes[39]->delete();
+      }
+      // The Batch API resets the value before every call.
+      $context['finished'] = 1;
+      $rebuild->batchOperation($context);
+      $calls++;
+    } while ($context['finished'] < 1 && $calls < 10);
+
+    $this->assertGreaterThanOrEqual(1, $context['finished'], 'The batch reports that it has finished.');
+    // Three operations of 20 cover the 44 nodes left; the fourth finds none.
+    $this->assertSame(4, $calls);
+    $this->assertSame(44, $this->grantRows());
+
+    $rebuild->batchFinished(TRUE, $context['results']);
+    $this->assertSame(Outcome::Completed, $this->window($id)->outcome);
+    $this->assertNull($this->guard()->activeWindow());
+    $this->assertFalse($rebuild->needsRebuild());
+  }
+
+  /**
    * A batch that reports failure fails its window.
    */
   public function testBatchFinishedWithFailure(): void {

@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\node_access_rebuild_guard\Kernel;
 
+use Drupal\node\NodeAccessRebuild;
 use Drupal\node_access_rebuild_guard\GrantsRepair;
 use Drupal\node_access_rebuild_guard\Outcome;
 use Drupal\node_access_rebuild_guard\RebuildGuard;
 use Drupal\node_access_rebuild_guard\RebuildMode;
 use Drupal\node_access_rebuild_guard\RebuildWindowStorage;
+use Drupal\Tests\node_access_rebuild_guard\Traits\InvalidatedTagsSpy;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -70,11 +72,18 @@ final class InstallUninstallTest extends GuardKernelTestBase {
     $state->set(RebuildGuard::STATE_LAYOUT, ['since' => self::START, 'window' => 1]);
     $this->assertNotNull($state->get(RebuildGuard::STATE_WINDOW));
     $this->plantCacheItem('listing', ['node_list']);
+    $this->assertFalse(\Drupal::service(NodeAccessRebuild::class)->needsRebuild());
+    InvalidatedTagsSpy::$tags = [];
 
     \Drupal::service('module_installer')->uninstall(['node_access_rebuild_guard']);
 
-    // The open window was released, so what it protected was invalidated.
+    // The open window was released, so what it protected was invalidated by
+    // tag, which a CDN purged by tag needs (emptying the bins, as uninstalling
+    // does, sends no tag), and the records it was rebuilding are flagged.
     $this->assertFalse($this->cacheItemIsValid('listing'));
+    $this->assertContains('node_list', $this->invalidatedTags());
+    \Drupal::service('state')->resetCache();
+    $this->assertTrue(\Drupal::service(NodeAccessRebuild::class)->needsRebuild());
     $this->assertFalse(\Drupal::service('database')->schema()->tableExists(RebuildWindowStorage::TABLE));
     $state = \Drupal::service('state');
     $state->resetCache();
