@@ -327,6 +327,34 @@ final class GuardedNodeAccessRebuildTest extends GuardKernelTestBase {
   }
 
   /**
+   * The uninstall's second invalidation survives the rebuild that follows it.
+   *
+   * A request that began before the uninstall still runs the removed module's
+   * grants against a table that now holds only the default grant, so it can
+   * store an empty listing after the uninstall's invalidation. The rebuild of
+   * the default grant that follows invalidates nothing, since no grant module
+   * is left, so it must not cancel the pending second pass either.
+   */
+  public function testUninstallKeepsSecondInvalidation(): void {
+    $this->createAcmeNodes(3);
+    \Drupal::service(NodeAccessRebuild::class)->rebuild();
+    // Let the second pass of that rebuild run first.
+    MutableTime::advance(200);
+    \Drupal::service(RebuildGuard::class)->maintain();
+    $this->assertNull(\Drupal::service(RebuildGuard::class)->followupDue());
+
+    \Drupal::service('module_installer')->uninstall(['node_access_rebuild_guard_test']);
+    $guard = \Drupal::service(RebuildGuard::class);
+    $this->assertSame(self::START + 200 + 120, $guard->followupDue());
+
+    $this->plantCacheItem('racing', ['node_list']);
+    MutableTime::advance(121);
+    $guard->maintain();
+    $this->assertFalse($this->cacheItemIsValid('racing'));
+    $this->assertNull($guard->followupDue());
+  }
+
+  /**
    * Uninstalling a module without grants changes nothing.
    */
   public function testUninstallingOtherModuleIsIgnored(): void {

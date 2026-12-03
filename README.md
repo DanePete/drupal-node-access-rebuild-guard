@@ -161,7 +161,8 @@ Access Rebuild Guard* permission:
   - *Listings and every cached response* (default): also `http_response`, which
     every cached response carries, JSON:API and REST included. A rebuild can
     change what anyone may see anywhere, so this is the safe choice; the price
-    is one cold cache after a rare, deliberate operation.
+    is a cold cache after a rare, deliberate operation (twice, a couple of
+    minutes apart, after a rebuild shorter than the *Longest request time*).
 
   With *Content listings only*, a node page or menu cached before the rebuild
   stays cached, so content the rebuild hides stays visible there.
@@ -184,7 +185,7 @@ Access Rebuild Guard* permission:
   this long counts as abandoned. A batch rebuild reports progress with every
   batch request, an immediate rebuild every few seconds.
 - **Longest request time** (default 120 seconds): see *Architecture* for why a
-  short rebuild gets a second invalidation. Set it to PHP's
+  short rebuild gets a second invalidation of the same tags. Set it to PHP's
   `max_execution_time`; 0 turns the second pass off.
 - **Rebuild lost content access records on cron** (off by default): when cron
   runs from the command line, rebuild the permissions if the records are
@@ -341,12 +342,14 @@ listing query against the half-empty table, and stored the result after the
 window's invalidation would leave a stale entry behind. Such a request began
 before the window opened, so it has ended by *window start + longest request
 time*. When a rebuild is shorter than that (a small site rebuilds in a second),
-the listing tags (the node list tags, `4xx-response`, the views and any extra
-tags) are invalidated again at that moment, by the first request or cron run
-after it. Only output built from node access queries can be stale this way, so
-`rendered` and `http_response` are not invalidated twice: one cold cache, not
-two. A new window cancels the pending pass, since its own close invalidates
-again.
+the same tags are invalidated again at that moment, by the first request or
+cron run after it. The broad tags are included: such a request can also have
+checked access to single nodes, and a menu link or a referenced teaser it left
+out is cached under its menu's or its page's tags, not under a listing tag.
+Rebuilds longer than the longest request time get no second pass, so a large
+site still sees one cold cache. A new window cancels the pending pass, since
+its own close invalidates again; a rebuild with no grant module left, such as
+the one after uninstalling the last, invalidates nothing and leaves it pending.
 
 ### Performance
 

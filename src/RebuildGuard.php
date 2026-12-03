@@ -144,8 +144,12 @@ class RebuildGuard {
       }
       $id = $this->storage->open($now, $mode, $origin);
       $this->syncFlag();
-      // The new window's own close invalidates everything again.
-      $this->state->delete(self::STATE_FOLLOWUP);
+      // The new window's own close invalidates everything again, unless no
+      // grant module is left, as after uninstalling the last one: then its
+      // close invalidates nothing and the pending pass must still run.
+      if ($this->grantsMatter($mode)) {
+        $this->state->delete(self::STATE_FOLLOWUP);
+      }
       return ['id' => $id, 'opened' => TRUE, 'superseded' => $superseded];
     });
 
@@ -578,13 +582,13 @@ class RebuildGuard {
       // finish the unprotected stretch ends now instead.
       $due = $late ? $now + $max_request_time : $window->started + $max_request_time;
       if ($due > $now) {
-        // Only output built from node access queries can be stale this way,
-        // and it carries the listing tags or is a cached 403 or 404; the
-        // broad tags were invalidated once already.
+        // The same tags as now: such a request can have checked access to
+        // single nodes as well as run listing queries, and a menu link or a
+        // referenced teaser it dropped is cached under no listing tag.
         $this->state->set(self::STATE_FOLLOWUP, [
           'id' => $window->id,
           'due' => $due,
-          'tags' => array_values(array_diff($tags, $scope->broadTags())),
+          'tags' => $tags,
         ]);
       }
       else {

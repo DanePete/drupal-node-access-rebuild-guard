@@ -231,16 +231,18 @@ final class RebuildGuardTest extends GuardKernelTestBase {
     // A request that read "no window" before the grants were deleted stores
     // its half-empty listing after the first invalidation.
     $this->plantCacheItem('racing', ['node_list']);
-    // Output that ran no node access query cannot be stale this way.
-    $this->plantCacheItem('page', ['rendered', 'http_response']);
+    // A menu or a teaser it left out after a single node's access check is
+    // cached under no listing tag (StraddlingRequestTest renders one).
+    $this->plantCacheItem('page', ['config:system.menu.main', 'rendered', 'http_response']);
     MutableTime::advance(100);
     $guard->maintain();
     $this->assertTrue($this->cacheItemIsValid('racing'), 'Not yet due.');
+    $this->assertTrue($this->cacheItemIsValid('page'), 'Not yet due.');
 
     MutableTime::advance(17);
     $guard->maintain();
     $this->assertFalse($this->cacheItemIsValid('racing'));
-    $this->assertTrue($this->cacheItemIsValid('page'), 'The second pass leaves the broad tags alone: one cold cache, not two.');
+    $this->assertFalse($this->cacheItemIsValid('page'), 'The second pass invalidates the same tags as the first.');
     $this->assertNull($guard->followupDue());
     $this->assertSame(self::START + 120, $this->window($id)->followupDone);
 

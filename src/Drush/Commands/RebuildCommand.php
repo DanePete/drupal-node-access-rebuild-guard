@@ -78,6 +78,12 @@ final class RebuildCommand extends Command {
 
     $window = $this->guard->lastClosedWindow();
     if ($window === NULL || $window->id <= $before) {
+      if (!$input->getOption('batch') && $this->guard->openWindow() !== NULL) {
+        // An immediate rebuild that returns has written every grant; it only
+        // joined a window that a rebuild started earlier still holds open.
+        $io->success('Content access permissions were rebuilt. Another content access rebuild is still running, so responses stay out of the caches until it ends and the caches are invalidated then.');
+        return self::SUCCESS;
+      }
       $io->warning('The rebuild did not finish in this process; see node-access-rebuild-guard:status.');
       return self::FAILURE;
     }
