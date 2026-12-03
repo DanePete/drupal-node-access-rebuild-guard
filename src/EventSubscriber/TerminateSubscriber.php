@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Drupal\node_access_rebuild_guard\EventSubscriber;
 
+use Drupal\Core\Database\DatabaseException;
 use Drupal\node_access_rebuild_guard\RebuildGuard;
 use Drupal\node_access_rebuild_guard\ResponseProtector;
+use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpKernel\Event\TerminateEvent;
@@ -26,6 +29,8 @@ class TerminateSubscriber implements EventSubscriberInterface {
     protected readonly \Closure $protector,
     #[AutowireServiceClosure(RebuildGuard::class)]
     protected readonly \Closure $guard,
+    #[Autowire(service: 'logger.channel.node_access_rebuild_guard')]
+    protected readonly LoggerInterface $logger,
   ) {}
 
   /**
@@ -37,12 +42,27 @@ class TerminateSubscriber implements EventSubscriberInterface {
     if ($event->getResponse()->headers->get('X-Drupal-Cache') === 'HIT') {
       return;
     }
-    $protector = ($this->protector)();
-    assert($protector instanceof ResponseProtector);
-    $protector->flush();
-    $guard = ($this->guard)();
-    assert($guard instanceof RebuildGuard);
-    $guard->maintain();
+    // Each step is a few database writes after the response has gone out.
+    // A deadlock or a lost connection in one must not skip the other, which
+    // may be what closes a dead rebuild's window, nor escape into the
+    // termination of a request that has already been answered. Anything
+    // other than a database error is a bug and is left to surface.
+    try {
+      $protector = ($this->protector)();
+      assert($protector instanceof ResponseProtector);
+      $protector->flush();
+    }
+    catch (DatabaseException $e) {
+      $this->logger->error('Could not count a response kept out of the caches: @message', ['@message' => $e->getMessage()]);
+    }
+    try {
+      $guard = ($this->guard)();
+      assert($guard instanceof RebuildGuard);
+      $guard->maintain();
+    }
+    catch (DatabaseException $e) {
+      $this->logger->error('Rebuild window maintenance failed; the next request or cron run retries it: @message', ['@message' => $e->getMessage()]);
+    }
   }
 
   /**

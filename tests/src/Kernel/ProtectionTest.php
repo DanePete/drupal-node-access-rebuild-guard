@@ -6,6 +6,7 @@ namespace Drupal\Tests\node_access_rebuild_guard\Kernel;
 
 use Drupal\Core\Cache\Cache;
 use Drupal\Core\Database\Database;
+use Drupal\Core\Database\DatabaseExceptionWrapper;
 use Drupal\Core\PageCache\ResponsePolicyInterface;
 use Drupal\Core\Render\BubbleableMetadata;
 use Drupal\Core\Render\RenderContext;
@@ -16,7 +17,9 @@ use Drupal\node_access_rebuild_guard\Hook\ViewsHooks;
 use Drupal\node_access_rebuild_guard\Outcome;
 use Drupal\node_access_rebuild_guard\RebuildGuard;
 use Drupal\node_access_rebuild_guard\RebuildMode;
+use Drupal\node_access_rebuild_guard\RebuildWindowStorage;
 use Drupal\node_access_rebuild_guard\ResponseProtector;
+use Drupal\Tests\node_access_rebuild_guard\Traits\MutableTime;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\views\Plugin\views\cache\CachePluginBase;
 use Drupal\views\ViewExecutable;
@@ -262,6 +265,49 @@ final class ProtectionTest extends GuardKernelTestBase {
     $this->assertSame(1, $this->window($id)->protectedResponses);
     $this->terminate(new Response());
     $this->assertSame(1, $this->window($id)->protectedResponses, 'Counted once.');
+  }
+
+  /**
+   * A database error while counting does not skip the maintenance.
+   *
+   * The counter update is the first write after the response; a deadlock or
+   * a lost connection there must neither escape kernel.terminate nor keep a
+   * stale window from being closed.
+   */
+  public function testCountingErrorDoesNotSkipMaintenance(): void {
+    $guard = $this->guard();
+    $id = $guard->begin(RebuildMode::Batch, 'cli');
+    $failing = new class(\Drupal::database()) extends RebuildWindowStorage {
+
+      /**
+       * {@inheritdoc}
+       */
+      public function incrementProtected(int $id): void {
+        throw new DatabaseExceptionWrapper('Deadlock found when trying to get lock');
+      }
+
+    };
+    $protector = new ResponseProtector(
+      $guard,
+      \Drupal::moduleHandler(),
+      \Drupal::service('page_cache_kill_switch'),
+      \Drupal::service('renderer'),
+      $failing,
+      \Drupal::configFactory(),
+    );
+    $this->assertTrue($protector->protectFor(new AnonymousUserSession()));
+    // The rebuild died meanwhile; this request is the first to notice.
+    MutableTime::advance(601);
+
+    $subscriber = new TerminateSubscriber(
+      fn (): ResponseProtector => $protector,
+      fn (): RebuildGuard => $guard,
+      \Drupal::service('logger.channel.node_access_rebuild_guard'),
+    );
+    $subscriber->onTerminate(new TerminateEvent(\Drupal::service('http_kernel'), new Request(), new Response()));
+
+    $this->assertSame(Outcome::Abandoned, $this->window($id)->outcome);
+    $this->assertNull($guard->openWindow());
   }
 
   /**

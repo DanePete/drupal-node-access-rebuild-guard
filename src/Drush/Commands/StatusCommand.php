@@ -128,9 +128,16 @@ final class StatusCommand extends Command {
       $problems[] = 'content access permissions need to be rebuilt';
     }
     $missing = $this->health->recordsMissing();
-    $data['records'] = $missing ? 'missing' : 'present';
-    if ($missing) {
-      $problems[] = 'content access records are missing';
+    if ($missing && $data['state'] === 'rebuilding') {
+      // A healthy rebuild deleted them and is writing them back: a deploy
+      // check run meanwhile must not fail on it.
+      $data['records'] = 'rebuilding';
+    }
+    else {
+      $data['records'] = $missing ? 'missing' : 'present';
+      if ($missing) {
+        $problems[] = 'content access records are missing';
+      }
     }
     $data['auto_repair_attempts'] = $this->repair->attempts()['attempts'];
     $data['problems'] = $problems ? implode('; ', $problems) : 'none';

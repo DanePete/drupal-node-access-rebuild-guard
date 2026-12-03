@@ -105,7 +105,18 @@ class RequirementsHooks {
       'title' => $this->t('Node access rebuild guard'),
     ] + $requirement;
 
-    if ($this->health->recordsMissing()) {
+    if ($this->health->recordsMissing() && $open !== NULL && !$open->isStale($now, $this->guard->staleAfter())) {
+      // A rebuild deletes every record before writing them back, so until it
+      // has written the first ones the table is empty by design. Only a
+      // rebuild that stopped reporting progress, or has ended, leaves it so.
+      $requirements['node_access_rebuild_guard_records'] = [
+        'title' => $this->t('Content access records'),
+        'value' => $this->t('Rebuilding'),
+        'description' => $this->t('There are no content access records yet because the running rebuild deleted them before writing them back. Only users who bypass content access see content until it has written them.'),
+        'severity' => RequirementSeverity::Info,
+      ];
+    }
+    elseif ($this->health->recordsMissing()) {
       $requirements['node_access_rebuild_guard_records'] = [
         'title' => $this->t('Content access records'),
         'value' => $this->t('Missing'),

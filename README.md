@@ -211,6 +211,8 @@ Nothing to do: install it and every rebuild is guarded.
   *Content access records* error when the grants table is empty although grant
   modules are installed and published content exists (a rebuild that died
   right after deleting the grants, or a database import without the table).
+  While a rebuild is running and reporting progress, an empty table is its
+  own doing and shows as *Rebuilding* instead, for information only.
 - A rebuild that has died, for example because its process was killed, can be
   released at once from the report or with Drush, instead of waiting out the
   stale limit.
@@ -229,9 +231,10 @@ drush node-access-rebuild-guard:release --yes  # alias narg-release
 
 `--fail-on-problems` reports a problem when a rebuild stopped responding, when
 core still flags the permissions as needing a rebuild, or when the records are
-missing. `--if-needed` rebuilds only when core flags a rebuild or the records
-are missing; `--batch` runs core's batch in Drush's batch processes. After
-cloning a database to another environment:
+missing and no rebuild is running (during a healthy rebuild the status says
+`records: rebuilding`, which is no problem). `--if-needed` rebuilds only when
+core flags a rebuild or the records are missing; `--batch` runs core's batch in
+Drush's batch processes. After cloning a database to another environment:
 
 ```bash
 drush narg-status --fail-on-problems || drush narg-rebuild --if-needed
@@ -466,8 +469,9 @@ See `node_access_rebuild_guard.api.php` for examples.
   tab was closed. Caching has already resumed; the window is closed on the next
   request or cron run. Rebuild the permissions to restore the records.
 - **"Content access records: Missing".** The table is empty while grant
-  modules are installed: rebuild the permissions, or turn on the automatic
-  repair.
+  modules are installed and no rebuild is running: rebuild the permissions, or
+  turn on the automatic repair. *Rebuilding* means a running rebuild has not
+  written the records back yet; nothing needs doing.
 
 ## FAQ
 

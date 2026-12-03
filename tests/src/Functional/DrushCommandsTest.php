@@ -77,11 +77,26 @@ final class DrushCommandsTest extends BrowserTestBase {
     $this->assertSame('missing', $this->guardStatus()['records']);
 
     $guard = \Drupal::service(RebuildGuard::class);
-    $guard->begin(RebuildMode::Batch, 'cli');
+    $id = $guard->begin(RebuildMode::Batch, 'cli');
     $status = $this->guardStatus();
     $this->assertSame('rebuilding', $status['state']);
     $this->assertSame('batch', $status['mode']);
     $this->assertMatchesRegularExpression('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/', (string) $status['started']);
+    // A healthy rebuild has emptied the table on purpose: a deploy script
+    // checking the site meanwhile must not fail.
+    $this->assertSame('rebuilding', $status['records']);
+    $this->assertSame('none', $status['problems']);
+    $this->drush('node-access-rebuild-guard:status', [], ['fail-on-problems' => NULL]);
+
+    // Once it stops reporting progress, the empty table is a problem again.
+    \Drupal::service('database')->update(RebuildWindowStorage::TABLE)
+      ->fields(['heartbeat' => \Drupal::time()->getCurrentTime() - 3600])
+      ->condition('id', $id)
+      ->execute();
+    $status = $this->guardStatus();
+    $this->assertSame('missing', $status['records']);
+    $this->assertStringContainsString('content access records are missing', (string) $status['problems']);
+    $this->drush('node-access-rebuild-guard:status', [], ['fail-on-problems' => NULL], NULL, NULL, 1);
   }
 
   /**
@@ -175,6 +190,8 @@ final class DrushCommandsTest extends BrowserTestBase {
    *
    * @return array<string, string|int>
    *   The status fields.
+   *
+   * @phpstan-impure
    */
   protected function guardStatus(): array {
     $this->drush('node-access-rebuild-guard:status', [], ['format' => 'json']);

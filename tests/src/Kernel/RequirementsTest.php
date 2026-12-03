@@ -100,6 +100,37 @@ final class RequirementsTest extends GuardKernelTestBase {
   }
 
   /**
+   * An empty table during a healthy rebuild is reported, not as an error.
+   *
+   * A rebuild deletes every record before it writes them back; until a batch
+   * has written the first ones the table is empty. That is the rebuild doing
+   * its job, so it must not fail a deploy check. Once the rebuild stops
+   * reporting progress, or has ended, an empty table is an error again.
+   */
+  public function testEmptyTableDuringRebuild(): void {
+    $this->createAcmeNodes(2);
+    $guard = $this->guard();
+    $id = $guard->begin(RebuildMode::Batch, 'route:node.configure_rebuild_confirm');
+    \Drupal::service('database')->truncate('node_access')->execute();
+
+    $entry = $this->requirements()['node_access_rebuild_guard_records'];
+    $this->assertSame(RequirementSeverity::Info, $entry['severity']);
+    $this->assertSame('Rebuilding', (string) $entry['value']);
+
+    // Stopped responding: the records may never come back on their own.
+    MutableTime::advance(3600);
+    $entry = $this->requirements()['node_access_rebuild_guard_records'];
+    $this->assertSame(RequirementSeverity::Error, $entry['severity']);
+    $this->assertSame('Missing', (string) $entry['value']);
+
+    // Ended without writing them back.
+    $guard->finish($id, Outcome::Failed);
+    $entry = $this->requirements()['node_access_rebuild_guard_records'];
+    $this->assertSame(RequirementSeverity::Error, $entry['severity']);
+    $this->assertSame('Missing', (string) $entry['value']);
+  }
+
+  /**
    * An empty table is not a problem when it cannot hide anything.
    */
   public function testEmptyTableWithoutContentIsFine(): void {
